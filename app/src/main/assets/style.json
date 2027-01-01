@@ -1,0 +1,94 @@
+{
+  "version": 8, "name": "Royal City Recon",
+  "glyphs": "asset://font/{fontstack}/{range}.pbf",
+  "sources": {
+  "base": {
+    "type": "vector",
+    "url": "pmtiles://file://__MAP__"
+  },
+  "grid": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "marks": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "cells": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "track": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "driven": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "badges": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "here": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  },
+  "pin": {
+    "type": "geojson",
+    "data": {
+      "type": "FeatureCollection",
+      "features": []
+    }
+  }
+},
+  "layers": [
+    {"id":"night","type":"background","paint":{"background-color":"#141922"},"layout":{}},
+    {"id":"industrial","type":"fill","source":"base","source-layer":"industrial","paint":{"fill-color":"#202231"},"layout":{}},
+    {"id":"green","type":"fill","source":"base","source-layer":"green","paint":{"fill-color":"#16312d"},"layout":{}},
+    {"id":"water","type":"fill","source":"base","source-layer":"water","paint":{"fill-color":"#0b354d"},"layout":{}},
+    {"id":"stream","type":"line","source":"base","source-layer":"river","paint":{"line-color":"#175775","line-width":["interpolate",["linear"],["zoom"],9,1,15,9],"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"}},
+    {"id":"owned","type":"fill","source":"grid","paint":{"fill-color":["get","color"],"fill-opacity":["get","fill"]},"layout":{}},
+    {"id":"sel","type":"fill","source":"cells","paint":{"fill-color":["get","color"],"fill-opacity":["get","fill"]},"layout":{}},
+    {"id":"roads0","type":"line","source":"base","source-layer":"road","paint":{"line-color":"#3c4250","line-width":["interpolate",["linear"],["zoom"],8,0.35,12,0.87,16,3.25,19,9],"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"},"filter":["==",["get","rank"],0]},
+    {"id":"roads1","type":"line","source":"base","source-layer":"road","paint":{"line-color":"#535a6c","line-width":["interpolate",["linear"],["zoom"],8,0.49,12,1.19,16,4.95,19,12],"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"},"filter":["==",["get","rank"],1]},
+    {"id":"roads2","type":"line","source":"base","source-layer":"road","paint":{"line-color":"#606a81","line-width":["interpolate",["linear"],["zoom"],8,0.63,12,1.51,16,6.65,19,15],"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"},"filter":["==",["get","rank"],2]},
+    {"id":"roads3","type":"line","source":"base","source-layer":"road","paint":{"line-color":"#81899b","line-width":["interpolate",["linear"],["zoom"],8,0.77,12,1.83,16,8.35,19,18],"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"},"filter":["==",["get","rank"],3]},
+    {"id":"roads4","type":"line","source":"base","source-layer":"road","paint":{"line-color":"#a196b5","line-width":["interpolate",["linear"],["zoom"],8,0.91,12,2.15,16,10.05,19,21],"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"},"filter":["==",["get","rank"],4]},
+    {"id":"names","type":"symbol","source":"base","source-layer":"road","paint":{"text-color":"#c5c9d1","text-halo-color":"#10131b","text-halo-width":1.8},"layout":{"text-font":["Noto Sans Regular"],"text-field":["get","name"],"text-size":["interpolate",["linear"],["zoom"],12,10,17,14],"symbol-placement":"line","symbol-spacing":380,"text-padding":5},"minzoom":12.15,"filter":["has","name"]},
+    {"id":"grid-edge","type":"line","source":"grid","paint":{"line-color":["get","color"],"line-width":0.85,"line-opacity":0.57},"layout":{"line-cap":"round","line-join":"round"}},
+    {"id":"chosen","type":"line","source":"cells","paint":{"line-color":["get","border"],"line-width":2.2,"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"}},
+    {"id":"place-names","type":"symbol","source":"base","source-layer":"place","paint":{"text-color":"#f0f3ff","text-halo-color":"#10131b","text-halo-width":1.8},"layout":{"text-font":["Noto Sans Regular"],"text-field":["get","name"],"text-size":["interpolate",["linear"],["zoom"],8,12,12,15,15,17],"text-padding":8,"symbol-sort-key":["get","rank"],"text-max-width":8}},
+    {"id":"track-casing","type":"line","source":"track","paint":{"line-color":"#071f29","line-width":8,"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"}},
+    {"id":"path","type":"line","source":"track","paint":{"line-color":"#42e0ff","line-width":4.5,"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"}},
+    {"id":"arrows","type":"symbol","source":"track","minzoom":10.3,"layout":{"icon-image":"direction","icon-size":0.55,"icon-allow-overlap":true,"icon-ignore-placement":true,"icon-keep-upright":false,"icon-rotation-alignment":"map","symbol-placement":"line","symbol-spacing":128}},
+    {"id":"travelled","type":"line","source":"driven","paint":{"line-color":"#6c8196","line-width":4.5,"line-opacity":1},"layout":{"line-cap":"round","line-join":"round"}},
+    {"id":"owner-names","type":"symbol","source":"marks","paint":{"text-color":["get","color"],"text-halo-color":"#10131b","text-halo-width":1.8},"layout":{"text-font":["Noto Sans Regular"],"text-field":["get","owner"],"text-size":11,"text-padding":6},"minzoom":11.15},
+    {"id":"number","type":"circle","source":"badges","paint":{"circle-color":["get","color"],"circle-radius":12,"circle-stroke-color":"#0c1013","circle-stroke-width":2},"layout":{}},
+    {"id":"numbers","type":"symbol","source":"badges","paint":{"text-color":"#0b1010"},"layout":{"text-font":["Noto Sans Regular"],"text-field":["get","n"],"text-size":14,"text-allow-overlap":true,"text-ignore-placement":true}},
+    {"id":"destination","type":"circle","source":"pin","paint":{"circle-color":"#c85bff","circle-radius":7,"circle-stroke-color":"#ffffff","circle-stroke-width":2},"layout":{}},
+    {"id":"me","type":"circle","source":"here","paint":{"circle-color":"#0086ff","circle-radius":["case",["has","heading"],14,8],"circle-stroke-color":"#fff","circle-stroke-width":2.8},"layout":{}},
+    {"id":"pointer","type":"symbol","source":"here","filter":["has","heading"],"layout":{"icon-image":"pointer","icon-allow-overlap":true,"icon-ignore-placement":true,"icon-size":0.85,"icon-rotate":["get","heading"],"icon-rotation-alignment":"map"}}
+  ]
+}

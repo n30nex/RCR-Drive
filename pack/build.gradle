@@ -1,0 +1,51 @@
+plugins { id 'application' }
+application { mainClass='org.canadaverse.rcr.CompileMap' }
+dependencies {
+    implementation project(':core')
+    implementation 'com.graphhopper:graphhopper-reader-osm:1.0'
+}
+tasks.named('run') { maxHeapSize='1800m' }
+
+// Point at a fresh region built by CompileMap. No large map downloads during app builds.
+def region = rootProject.file(providers.gradleProperty('regionDir').getOrElse('region-work'))
+def assets = rootProject.file('app/src/main/assets')
+
+tasks.register('zipGraph', Zip) {
+    from(new File(region, 'graph')) { include '*' }
+    archiveFileName = 'graph.zip'
+    destinationDirectory = layout.buildDirectory.dir('region')
+    doFirst {
+        if (!new File(region,'graph/turn_costs').isFile()) throw new GradleException('Missing car turn data')
+    }
+}
+
+tasks.register('stageMap', Copy) {
+    dependsOn 'zipGraph'
+    into new File(assets,'map')
+    from(tasks.named('zipGraph'))
+    from(region) { include 'places.json', 'region.json', 'roads.pmtiles', 'targets.bin' }
+    doFirst {
+        ['places.json','region.json','roads.pmtiles','targets.bin'].each {
+            if (!new File(region,it).isFile()) throw new GradleException('Missing road pack input: ' + it)
+        }
+    }
+}
+
+// Replay against the exact pack shipped in the app, even on a fresh clone.
+def bundled = layout.buildDirectory.dir('replay-map')
+def unpack = tasks.register('unpackReplayMap', Sync) {
+    into bundled
+    from(new File(assets, 'map')) { include 'places.json', 'targets.bin', 'region.json' }
+    from(zipTree(new File(assets, 'map/graph.zip'))) { into 'graph' }
+}
+def customRegion = providers.gradleProperty('regionDir').isPresent()
+['cambridge','regional','budgets','resume'].each { scenario ->
+    tasks.register('test' + scenario.capitalize(), JavaExec) {
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = 'org.canadaverse.rcr.Check'
+        maxHeapSize = '275m'
+        if (!customRegion) dependsOn unpack
+        args(customRegion ? region : bundled.get().asFile, assets)
+        if (scenario != 'cambridge') args scenario
+    }
+}
