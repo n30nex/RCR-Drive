@@ -4,6 +4,14 @@ Plan a drive for [Royal City Recon](https://wcr.canadaverse.org/), an Ontario te
 
 **Android 9+** · **Grand River road map** · **Field test** · [Build the app](#build-the-app) · [First drive](FIELD-TEST.md) · [Report a problem](https://github.com/n30nex/RCR-Drive/issues/new/choose)
 
+<p align="center">
+<img src="docs/screens/plan.png" alt="Choose eight public demo squares around Cambridge" width="31%">
+<img src="docs/screens/route.png" alt="Compare route length and distinct road coverage" width="31%">
+<img src="docs/screens/guide.png" alt="Turn guidance during a simulated drive" width="31%">
+</p>
+
+*Cambridge 8 is a demonstration using a public starting point, not a recorded drive.*
+
 ## Plan a drive
 
 1. Tap squares on the map, or use **Cambridge 8** for a sample. Under **Squares**, **Take** finds rival territory and **Hold** finds RCR territory. Recent changes come first within each distance band.
