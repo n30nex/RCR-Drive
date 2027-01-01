@@ -1,0 +1,14 @@
+plugins { id 'java-library' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+tasks.withType(JavaCompile).configureEach { options.release = 17 }
+dependencies {
+    api('com.graphhopper:graphhopper-core:1.0') {
+        exclude group: 'org.apache.xmlgraphics'
+    }
+    implementation 'org.slf4j:slf4j-nop:1.7.36'
+    api 'com.google.code.gson:gson:2.13.2'
+    testImplementation 'junit:junit:4.13.2'
+    testRuntimeOnly 'org.junit.vintage:junit-vintage-engine:5.12.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+}
+test { useJUnitPlatform(); maxHeapSize='600m' }

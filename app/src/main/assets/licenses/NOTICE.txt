@@ -1,0 +1,16 @@
+Royal City Recon | RCR Drive
+Offline map, place index and routing graph: (c) OpenStreetMap contributors.
+Source: https://download.geofabrik.de/north-america/canada/ontario.html
+https://www.openstreetmap.org/copyright
+The derived map and road databases are available in this APK under the
+Open Database License 1.0 (odbl-10.txt). Extract assets/map/ for the
+machine-readable material. The matching machine-readable databases and preparation tools are at
+https://github.com/n30nex/RCR-Drive under app/src/main/assets/map/ and tools/.
+
+MapLibre Native, BSD-2-Clause (maplibre-native.txt)
+GraphHopper 1.0, Apache License 2.0 (graphhopper.txt)
+AndroidX, Kotlin and Gson: Apache License 2.0.
+Lucide icons: lucide.txt. Noto Sans: noto.txt.
+Anton and Space Grotesk: anton-license.txt and space-license.txt.
+Public game territory: WDGWars, via https://wcr.canadaverse.org/
+This project is independent of WDGWars and the collector applications.
