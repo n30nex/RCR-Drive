@@ -1,0 +1,36 @@
+[Unit]
+Description=RCR private area totals
+Requires=rcr-areas.socket
+After=rcr-areas.socket
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=true
+StateDirectory=rcr-areas
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/opt/canadaverse/rcr-areas/current
+Environment=RCR_AREA_DB=/var/lib/rcr-areas/areas.sqlite3
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONNOUSERSITE=1
+ExecStartPre=/usr/bin/python3 areas.py init
+ExecStart=/opt/canadaverse/rcr-areas/venv/bin/gunicorn --workers 1 --threads 3 --timeout 25 --limit-request-line 1024 --limit-request-field_size 4096 --worker-tmp-dir /tmp areas:application
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryMax=128M
+CPUQuota=40%
+TasksMax=24

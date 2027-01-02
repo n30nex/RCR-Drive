@@ -1,0 +1,13 @@
+[Unit]
+Description=Private local socket for the RCR web proxy
+Before=rcr-areas.service
+
+[Socket]
+ListenStream=/opt/canadaverse/royal-city-recon/config/rcr-areas.sock
+SocketUser=root
+SocketGroup=101
+SocketMode=0660
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target
