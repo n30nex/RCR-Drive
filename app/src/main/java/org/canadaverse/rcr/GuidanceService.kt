@@ -103,6 +103,7 @@ class GuidanceService:Service(),LocationListener {
     private var voice:Voice?=null
     private var lastGood=0L
     private var running=false
+    private var recorder:PhoneRecorder?=null
 
     override fun onBind(intent:Intent?)=null
     @SuppressLint("MissingPermission")
@@ -117,14 +118,22 @@ class GuidanceService:Service(),LocationListener {
             manager.createNotificationChannel(NotificationChannel(CHANNEL,"Drive in progress",NotificationManager.IMPORTANCE_LOW))
             val open=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
             val quit=PendingIntent.getService(this,1,Intent(this,GuidanceService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE)
+            val recording=Session.state.device==Device.PHONE
             val notification=Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_navigation)
-                .setContentTitle("RCR Drive").setContentText("Navigation active").setContentIntent(open)
+                .setContentTitle("RCR Drive").setContentText(if(recording)"Recording phone Wi-Fi observations" else "Navigation active").setContentIntent(open)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(true).setOnlyAlertOnce(true)
                 .addAction(Notification.Action.Builder(null,"End drive",quit).build()).build()
-            if(Build.VERSION.SDK_INT>=29) startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            if(Build.VERSION.SDK_INT>=29) {
+                var types=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                if(Session.state.usingMesh && meshAllowed(this))
+                    types=types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                startForeground(NOTIFICATION,notification,types)
+            }
             else startForeground(NOTIFICATION,notification)
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,this,Looper.getMainLooper())
-            voice=Voice(this)
+            RadioTrip.start(Session.state)
+            if(!Session.state.free)voice=Voice(this)
+            if(recording)recorder=PhoneRecorder(applicationContext).apply{start()}
             running=true
             main.launch{
                 Session.flow.collect{ s->
@@ -146,13 +155,15 @@ class GuidanceService:Service(),LocationListener {
         return START_NOT_STICKY
     }
     override fun onLocationChanged(loc:Location){
+        RadioTrip.position(loc)
+        recorder?.position(loc)
         val fix=loc.asFix()
         val now=SystemClock.elapsedRealtime()
         if(fix.accuracy>45 || now-fix.elapsedMs !in 0..8000L)return
         lastGood=now
         Session.received(fix)
     }
-    override fun onProviderDisabled(provider:String) {Session.change{it.copy(guidanceStatus="GPS disabled")}}
+    override fun onProviderDisabled(provider:String) {RadioTrip.position(null);Session.change{it.copy(guidanceStatus="GPS disabled")}}
     override fun onProviderEnabled(provider:String)=Unit
     @Deprecated("Used by Android 9")
     override fun onStatusChanged(provider:String?,status:Int,extras:Bundle?)=Unit
@@ -165,6 +176,7 @@ class GuidanceService:Service(),LocationListener {
         main.cancel()
         if(running) runCatching {locations.removeUpdates(this)}
         if(!Session.state.simulation)Session.finish()
+        recorder?.close();recorder=null
         voice?.close();voice=null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()

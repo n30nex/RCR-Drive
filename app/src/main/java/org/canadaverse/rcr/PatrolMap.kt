@@ -25,15 +25,15 @@ private fun Feature.text(k:String,v:String)=apply { addStringProperty(k,v) }
 private fun Style.send(id:String, features:List<Feature>) {
     getSourceAs<GeoJsonSource>(id)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
-private fun polygon(id:Int): Feature {
-    val y=Geo.south(id);val x=Geo.west(id)
+private fun polygon(id:Int)=box(Geo.west(id),Geo.south(id),.02)
+private fun box(x:Double,y:Double,size:Double): Feature {
     fun at(dx:Double,dy:Double)=Point.fromLngLat(x+dx,y+dy)
-    return Feature.fromGeometry(Polygon.fromLngLats(listOf(listOf(at(0.0,0.0),at(.02,0.0),at(.02,.02),at(0.0,.02),at(0.0,0.0)))))
+    return Feature.fromGeometry(Polygon.fromLngLats(listOf(listOf(at(0.0,0.0),at(size,0.0),at(size,size),at(0.0,size),at(0.0,0.0)))))
 }
-private fun teamColor(name:String?)=when(name){
+private fun teamColor(club:Game.Club?)=when(club?.name){
     Game.RCR->"#cafa25"
     null->"#7e8a9b"
-    else->"#be72ff"
+    else->club.color
 }
 private const val SKY="#44deff"
 private const val LIME="#cafa25"
@@ -51,6 +51,10 @@ class PatrolMap(context: Context,region: Region) {
     private var routeLine:List<Point> = emptyList()
     private var lengths=DoubleArray(0)
     private var prevProgress=-1
+    var loaded by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
     private var disposed=false
     private val tripPage get()=current.page==Page.DRIVE
     private val plan get()=current.page==Page.MAP
@@ -59,7 +63,8 @@ class PatrolMap(context: Context,region: Region) {
         view.onCreate(null)
         val json=context.assets.open("style.json").bufferedReader().use{it.readText()}
             .replace("__MAP__",File(region.folder,"roads.pmtiles").absolutePath)
-        view.addOnDidFailLoadingMapListener { if(!disposed) Session.message("Map unavailable. Reopen the app to try again.") }
+        view.addOnDidFailLoadingMapListener { if(!disposed) failed=true }
+        view.addOnDidFinishLoadingMapListener { if(!disposed){ loaded=true; failed=false } }
         view.getMapAsync { m->
             if(disposed)return@getMapAsync
             map=m
@@ -82,6 +87,12 @@ class PatrolMap(context: Context,region: Region) {
                 it.setTint(android.graphics.Color.rgb(7,42,54))
                 styleBuilder.withImage("direction",it)
             }
+            for((name,tint) in listOf("estimate" to "#ffbb4b","survey" to "#f0abfc")){
+                context.getDrawable(R.drawable.ic_flame)?.mutate()?.let{
+                    it.setTint(android.graphics.Color.parseColor(tint))
+                    styleBuilder.withImage(name,it)
+                }
+            }
             m.setStyle(styleBuilder) { loaded->
                 if(!disposed) {
                     style=loaded
@@ -96,12 +107,13 @@ class PatrolMap(context: Context,region: Region) {
         current=s
         if(style==null || disposed)return
         if(old.page!=s.page || old.selected!==s.selected || old.showOwners!=s.showOwners ||
+            old.showHeat!=s.showHeat || old.focus!=s.focus || old.density!==s.density ||
             old.showChanges!=s.showChanges || old.targets!=s.targets || old.board!==s.board ||
             old.start!=s.start || old.end!=s.end || old.frame?.visited!=s.frame?.visited) {
             redraw(false)
         } else {
             if(old.camera!=s.camera) camera()
-            if(old.frame!=s.frame || old.follow!=s.follow) updateLocation()
+            if(old.freeAt!=s.freeAt || old.frame!=s.frame || old.follow!=s.follow) updateLocation()
         }
     }
     private fun redraw(initial:Boolean){
@@ -112,8 +124,8 @@ class PatrolMap(context: Context,region: Region) {
         order.forEachIndexed { i,key->
             val done=current.frame?.visited?.contains(key)==true
             val border=if(done)SKY else LIME
-            val fill=if(done)SKY else teamColor(current.board?.owners?.get(key)?.name)
-            grid.add(polygon(key).text("color",fill).text("border",border).apply { addNumberProperty("fill",if(tripPage).08 else .28) })
+            val fill=if(done)SKY else teamColor(current.board?.owners?.get(key))
+            grid.add(polygon(key).text("color",fill).text("border",border).apply { addNumberProperty("fill",if(tripPage).08 else .22) })
             val pos=Geo.center(key)
             val at=Geo.P(pos.lat+.0035,pos.lon)
             markers.add(at.feature().text("color",border).text("n",(i+1).toString()))
@@ -139,24 +151,48 @@ class PatrolMap(context: Context,region: Region) {
         if(!force && b==lastGrid)return
         lastGrid=b
         val tiles=ArrayList<Feature>();val labels=ArrayList<Feature>()
+        val zones=ArrayList<Feature>(); val icons=ArrayList<Feature>()
         val board=current.board
-        if(!current.showOwners || tripPage || board==null) {
-            s.send("grid",tiles);s.send("marks",labels);return
-        }
-        val pad=if(m.cameraPosition.zoom<10).2 else .055
+        val zoom=m.cameraPosition.zoom
+        val pad=if(zoom<10).2 else .055
         val y0=kotlin.math.floor((b.latitudeSouth-pad)*50).toInt().coerceAtLeast(2139)
         val y1=kotlin.math.ceil((b.latitudeNorth+pad)*50).toInt().coerceAtMost(2191)
         val x0=kotlin.math.floor((b.longitudeWest-pad)*50).toInt().coerceAtLeast(-4050)
         val x1=kotlin.math.ceil((b.longitudeEast+pad)*50).toInt().coerceAtMost(-3978)
-        for(y in y0..y1) for(x in x0..x1) {
+        val draw=plan || current.page==Page.PREVIEW || current.free
+        if(draw)for(y in y0..y1) for(x in x0..x1) {
             val k=Geo.keyFromIndices(y,x)
-            if(k in current.targets)continue
-            val team=board.owners[k]?.name
-            if(team==null && (m.cameraPosition.zoom<10.1 || current.region?.roads?.points(k).isNullOrEmpty())) continue
-            val color=teamColor(team)
-            tiles.add(polygon(k).text("color",color).apply{addNumberProperty("fill",if(team==null)0.0 else if(plan).145 else .06)})
-            if(plan && team!=null && m.cameraPosition.zoom>=11) {
-                val label=if(team==Game.RCR)"RCR" else team.take(14)
+            val picked=k in current.targets
+            val club=board?.owners?.get(k)
+            val team=club?.name
+            val focus=picked || !plan || board==null || when(current.focus) {
+                Game.Focus.TAKE->team!=null && team!=Game.RCR
+                Game.Focus.HOLD->team==Game.RCR
+                else->true
+            }
+            if(current.showHeat && zoom>=10.6 && focus && (plan || picked || current.free)){
+                var displayed=0
+                for(zone in current.density.zones(k)){
+                    if(!zone.hot())continue
+                    val id=zone.id()
+                    val ink=if(zone.measured())"#f0abfc" else "#ffbb4b"
+                    zones.add(box(Density.x(id),Density.y(id),.005).text("color",ink).apply{
+                        addNumberProperty("alpha",.055+zone.strength()*.11)
+                    })
+                    if(zoom>=11.65 && displayed++ < (if(zoom>=13.8)16 else if(zoom>12.7)3 else 1)) {
+                        val pos=Geo.P(Density.y(id)+.0025,Density.x(id)+.0025)
+                        icons.add(pos.feature().text("mark",if(zone.measured())"survey" else "estimate"))
+                    }
+                }
+            }
+            if(picked || !current.showOwners)continue
+            if(team==null && (zoom<10.1 || current.region?.roads?.points(k).isNullOrEmpty())) continue
+            val color=if(!focus)"#637081" else teamColor(club)
+            tiles.add(polygon(k).text("color",color).apply{
+                addNumberProperty("fill",if(team==null || !focus)0.0 else if(plan && team==Game.RCR).115 else if(plan).20 else .06)
+            })
+            if(plan && club!=null && focus && zoom>=11) {
+                val label=if(club.name==Game.RCR)"RCR" else club.name.take(14)
                 val prefix=when{
                     !current.showChanges->""
                     k in board.gains->"+ "
@@ -166,6 +202,7 @@ class PatrolMap(context: Context,region: Region) {
                 labels.add(Geo.center(k).feature().text("color",color).text("owner",prefix+label))
             }
         }
+        s.send("zones",zones);s.send("fires",icons)
         s.send("grid",tiles);s.send("marks",labels)
     }
     private fun camera(initial:Boolean=false){
@@ -174,7 +211,7 @@ class PatrolMap(context: Context,region: Region) {
         val points=c?.points?:listOf(current.start.at)
         lastCam=c?.serial?:0
         val goal=if(points.size==1||points.all{it.distance(points[0])<30})
-            CameraUpdateFactory.newLatLngZoom(points[0].ll(),c?.zoom?:12.25)
+            CameraUpdateFactory.newLatLngZoom(points[0].ll(),c?.zoom?:11.95)
         else CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points.map{it.ll()}).build(),
             (18*dp).toInt(),((if(plan)68 else 26)*dp).toInt(),
             (67*dp).toInt(),((if(plan)42 else 28)*dp).toInt())
@@ -185,7 +222,7 @@ class PatrolMap(context: Context,region: Region) {
         val s=style?:return
         val m=map?:return
         val f=current.frame
-        val here=if(tripPage) f?.position?:current.trip?.trip?.line?.first()?:current.start.at else current.start.at
+        val here=if(tripPage) current.freeAt?:f?.position?:current.trip?.trip?.line?.first()?:current.start.at else current.start.at
         if(lastPosition!=here) {
             val loc=here.feature()
             if(tripPage && f!=null && !f.offRoute && routeLine.isNotEmpty()) {
@@ -235,7 +272,7 @@ fun NativeMap(map:PatrolMap, s:DriveState, modifier:Modifier){
             map.dispose()
         }
     }
-    AndroidView(factory={map.view},modifier=modifier.onSizeChanged{
+    key(map){ AndroidView(factory={map.view},modifier=modifier.onSizeChanged{
         map.view.post { map.refit() }
-    },update={map.update(s)})
+    },update={map.update(s)}) }
 }

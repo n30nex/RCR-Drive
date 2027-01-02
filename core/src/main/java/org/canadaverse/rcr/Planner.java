@@ -17,11 +17,25 @@ public final class Planner {
     private record Splice(P a,P b,P candidate) {}
     private final Roads roads;
     private final Game.Board board;
+    private final Density model;
+    private Density density;
+    private final Map<Integer,List<Via>> ranked=new HashMap<>();
     private Roads.Comparison routes;
     private final Map<Pair,Trip> legs=new LinkedHashMap<>() {
         @Override protected boolean removeEldestEntry(Map.Entry<Pair,Trip> e) { return size()>480; }
     };
-    public Planner(Roads roads,Game.Board board) { this.roads=roads; this.board=board; }
+    public Planner(Roads roads,Game.Board board) { this(roads,board,Density.EMPTY); }
+    public Planner(Roads roads,Game.Board board,Density density) {
+        this.roads=roads; this.board=board; this.model=density;this.density=density;
+    }
+    private List<Via> options(int cell) {
+        if(density.zones(cell).isEmpty()) return roads.points(cell);
+        return ranked.computeIfAbsent(cell,k->{
+            var candidates=new ArrayList<>(roads.points(k));
+            candidates.sort(Comparator.comparingDouble((Via v)->density.strength(Density.id(v.point()))).reversed());
+            return candidates;
+        });
+    }
     private void check() { if(Thread.currentThread().isInterrupted()) throw new CancellationException(); }
 
     private Trip leg(P a,P b) {
@@ -90,6 +104,31 @@ public final class Planner {
         if(quick!=null) quick.accept(direct);
         if(extraMinutes==0) return new Options(direct,null);
 
+        // One early hot-zone choice can strand all the remaining insertions. Also
+        // try an independent ordering, reusing the same turn-aware leg cache.
+        var rich=expand(direct,new ArrayList<>(via),keys,extraMinutes);
+        if(model.size()==0 || (keys.size()>10 && rich.more()!=null &&
+            rich.more().trip.seconds()>=direct.trip.seconds()+extraMinutes*45)) return rich;
+        check();
+        density=model.fallback();
+        ranked.clear();
+        Options other;
+        try { other=expand(direct,new ArrayList<>(via),keys,extraMinutes); }
+        finally { density=model;ranked.clear(); }
+        if(other.more()==null) return rich;
+        if(rich.more()==null) return other;
+        return merit(other.more())>merit(rich.more()) ? other : rich;
+    }
+    private double merit(Plan p) {
+        var stats=model.stats(p);
+        double benefit=0;
+        for(var e:p.coverage.entrySet()){
+            double factor=board==null?1:board.weight(e.getKey());
+            benefit+=factor*(e.getValue()+stats.get(e.getKey()).weighted());
+        }
+        return benefit-.12*p.trip.meters()-2.1*p.trip.seconds();
+    }
+    private Options expand(Plan direct,List<P> via,Set<Integer> keys,int extraMinutes) {
         // Rank each splice against the *rest* of the route. A road shared by two
         // legs must not disappear from coverage just because one leg is replaced.
         int limit=direct.trip.seconds()+60*extraMinutes;
@@ -128,7 +167,7 @@ public final class Planner {
                 Coverage rest=null;
                 for(int k:cells) {
                     if(used.get(k)>=5) continue;
-                    var candidates=roads.points(k);
+                    var candidates=options(k);
                     int step=keys.size()>10?3:1;
                     for(int c=0;c<candidates.size();c+=step) {
                         P p=candidates.get(c).point();
@@ -239,10 +278,11 @@ public final class Planner {
             if(delta < -Math.max(100,prior*.09) || (cell==target && delta<110)) return 0;
             double importance=board==null?1:board.weight(cell);
             gain+=delta;
-            value+=importance*delta/(1+prior/3000);
+            double hot=rest.extraHeat(option,cell,density)-rest.extraHeat(old,cell,density);
+            value+=importance*(delta+hot)/(1+prior/3000);
         }
         if(gain<140 || gain<extraMeters*.28 || value<=0) return 0;
-        return value/(Math.max(0,extra)+75);
+        return value/(Math.max(0,extra)+75+Math.max(0,extraMeters)/36);
     }
 
     // On a sparse grid, either intermediate point alone can send a car back
@@ -258,7 +298,7 @@ public final class Planner {
                 int cell=(side==0?a:b).key();
                 if(used.get(cell)>=4) continue;
                 int found=0;
-                for(var v:roads.points(cell)) {
+                for(var v:options(cell)) {
                     P p=v.point();
                     if(considered.contains(p) || a.distance(p)<200 || b.distance(p)<200) continue;
                     if(options.add(p) && ++found>=5) break;

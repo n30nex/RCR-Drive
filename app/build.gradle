@@ -6,17 +6,20 @@ android {
     namespace 'org.canadaverse.rcr'
     compileSdk 36
     defaultConfig {
-        applicationId 'org.canadaverse.rcr'
+        applicationId 'org.canadaverse.rcr.drive'
         minSdk 28
         targetSdk 36
-        versionCode 2
-        versionName '0.2.0-field'
+        versionCode 4
+        versionName '1.0.0'
         ndk { abiFilters 'arm64-v8a','x86_64' }
     }
     buildFeatures { compose = true }
     buildTypes {
+        debug { applicationIdSuffix '.debug' }
         field {
             initWith release
+            applicationIdSuffix '.field'
+            versionNameSuffix '-field'
             // A field build is signed with the developer's local Android test key.
             signingConfig signingConfigs.debug
             debuggable false
@@ -40,6 +43,7 @@ dependencies {
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.work:work-runtime-ktx:2.10.5'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'
     implementation 'org.maplibre.gl:android-sdk:13.9.0'

@@ -12,7 +12,8 @@ title: ""
 Please use an example, not your personal route.
 
 **Setup**
-- App version and Android version:
+- App version, download source and Android version:
+- Collector type, if any (no identifiers):
 - Round trip or one way:
 - Quick or More streets (extra minutes):
 - Number of squares:

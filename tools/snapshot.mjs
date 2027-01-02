@@ -9,7 +9,7 @@ async function read(name) {
   const res = await fetch('https://wcr.canadaverse.org/live/' + name + '.json', {
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
-    headers: { 'User-Agent': 'RCRDrive/0.2' },
+    headers: { 'User-Agent': 'RCRDrive/1.0' },
   })
   assert.equal(res.status, 200)
   const text = await res.text()

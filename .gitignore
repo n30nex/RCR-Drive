@@ -33,6 +33,13 @@ keystore.properties
 *.pcap*
 *.csv
 *.wigle
+*.csv.*
+*.token
+*.secret
+*.sqlite-*
+*.partial
+/private/
+/services/ykf/state/
 .DS_Store
 Thumbs.db
 __pycache__/

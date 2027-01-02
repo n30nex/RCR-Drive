@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
     MaterialTheme(colorScheme=darkColorScheme(primary=Lime,secondary=Purple,tertiary=Cyan,background=Ink,
         surface=Panel,onPrimary=Ink,onSurface=White,onSurfaceVariant=Muted,outline=Edge)){
         val driving=s.page==Page.DRIVE
-        val main=s.page==Page.MAP||s.page==Page.TEAM||s.page==Page.GEAR
+        val main=s.page in listOf(Page.MAP,Page.DRIVES,Page.TEAM,Page.GEAR)
         LaunchedEffect(driving) {
             val window=(ctx as? MainActivity)?.window
             if(driving)window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
                 Box(Modifier.weight(1f).fillMaxWidth()){
                     when(s.page){
                         Page.TEAM->TeamPage(s)
+                        Page.DRIVES->DrivesPage(s,locating,locate)
                         Page.GEAR->GearPage(s)
                         Page.DONE->TripEnd(s)
                         else->Field(s,wide,short,side,locating,locate)
@@ -89,14 +90,14 @@ import kotlinx.coroutines.delay
             Txt(if(b==null) (if(s.refreshing)"Grid" else "Offline") else age(b.through),12,if(stale)Warning else Muted)
         }
         Spacer(Modifier.width(4.dp))
-        Tool(R.drawable.ic_radio,"Collector",Lime,Tile,40){Session.sheet(Sheet.GEAR)}
+        Tool(if(s.device==Device.PHONE)R.drawable.ic_wifi else R.drawable.ic_radio,"Collector",if(s.device==Device.NONE)Muted else Lime,Tile,40){Session.sheet(Sheet.GEAR)}
     }
 }
 @Composable private fun Footer(s:DriveState,compact:Boolean) {
     Rule()
     Row(Modifier.fillMaxWidth().background(Ink).height(if(compact)49.dp else 62.dp)){
-        listOf(Triple(Page.MAP,"Plan",R.drawable.ic_map),Triple(Page.TEAM,"Team",R.drawable.ic_crown),Triple(Page.GEAR,"Gear",R.drawable.ic_radio)).forEach{(page,title,drawable)->
-            val fg=if(s.page==page)Lime else Muted
+        listOf(Triple(Page.MAP,"Map",R.drawable.ic_map),Triple(Page.DRIVES,"Drives",R.drawable.ic_history),Triple(Page.TEAM,"Team",R.drawable.ic_crown),Triple(Page.GEAR,"Gear",R.drawable.ic_radio)).forEach{(page,title,drawable)->
+            val fg=if(s.page==page)Cyan else Muted
             Column(Modifier.weight(1f).fillMaxHeight().clickable { Session.page(page) },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 I(drawable,null,fg,if(compact)18 else 21)
                 V(if(compact)1 else 3);Txt(title,12,fg,true)
@@ -115,12 +116,14 @@ import kotlinx.coroutines.delay
         return
     }
     val context=LocalContext.current
-    val map=remember(region,wide){PatrolMap(context,region)}
+    var attempt by remember { mutableIntStateOf(0) }
+    val map=remember(region,wide,attempt){PatrolMap(context,region)}
+    val retry={attempt+=1}
     val controls:@Composable ()->Unit={
         when{
             s.busy&&s.page!=Page.DRIVE->Column(Modifier.fillMaxWidth().padding(16.dp)){
                 val quick=s.choices?.direct
-                Txt(if(quick==null)"Ordering ${s.targets.size} squares" else "Checking extra streets",19,White,true)
+                Txt(if(quick==null)"Ordering ${s.targets.size} squares" else "Comparing hot zones",19,White,true)
                 V(8)
                 if(quick!=null){
                     Txt("Quick  ·  ${duration(quick.trip.seconds)}  ·  ${km(quick.trip.meters)}",14,Cyan,true,lines=2)
@@ -154,25 +157,36 @@ import kotlinx.coroutines.delay
     val panel=Modifier.background(Panel).verticalScroll(scroll)
     if(wide){
         Row(Modifier.fillMaxSize()){
-            MapArea(s,map,Modifier.weight(1f).fillMaxHeight(),locating,locate,true,sidePanel=true)
+            MapArea(s,map,Modifier.weight(1f).fillMaxHeight(),locating,locate,true,retry,sidePanel=true)
             Column(Modifier.fillMaxHeight().width(side).then(panel)){controls()}
         }
     }else{
         Column(Modifier.fillMaxSize()){
-            MapArea(s,map,Modifier.fillMaxWidth().weight(1f),locating,locate,short)
+            MapArea(s,map,Modifier.fillMaxWidth().weight(1f),locating,locate,short,retry)
             Rule()
-            val cap=if(short && s.page==Page.PREVIEW)290.dp else if(short)245.dp else 345.dp
+            val cap=if(short && s.page==Page.PREVIEW)300.dp else if(short)265.dp else 345.dp
             Column(Modifier.fillMaxWidth().heightIn(max=cap).then(panel)){controls()}
         }
     }
 }
-@Composable private fun MapArea(s:DriveState,map:PatrolMap,modifier:Modifier,locating:Boolean,locate:(Boolean)->Unit,compact:Boolean,sidePanel:Boolean=false) {
+@Composable private fun MapArea(s:DriveState,map:PatrolMap,modifier:Modifier,locating:Boolean,locate:(Boolean)->Unit,compact:Boolean,retry:()->Unit,sidePanel:Boolean=false) {
     val drive=s.page==Page.DRIVE
     val actionColor=Ink.copy(alpha=.95f)
     BoxWithConstraints(modifier.clip(androidx.compose.ui.graphics.RectangleShape)){
         val room=maxHeight>305.dp
         val tall=maxHeight>350.dp
         NativeMap(map,s,Modifier.fillMaxSize())
+        if(!map.loaded || map.failed) {
+            var slow by remember(map){mutableStateOf(false)}
+            LaunchedEffect(map){delay(10000);slow=true}
+            Row(Modifier.align(Alignment.Center).clip(Curve).background(actionColor)
+                .padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                if(!map.failed)CircularProgressIndicator(Modifier.size(16.dp),color=Cyan,strokeWidth=2.dp)
+                Txt(if(map.failed)"Map unavailable" else "Opening map",14,White,true)
+                if(map.failed || slow) Tool(R.drawable.ic_refreshcw,"Reload map",Cyan,Tile,40,retry)
+            }
+        }
         if(s.page==Page.MAP && s.pick==null && !s.busy){
             Row(Modifier.align(Alignment.TopStart).padding(12.dp).clip(Curve).background(actionColor)
                 .border(1.dp,Edge,Curve).clickable{Session.search()}.heightIn(min=44.dp).padding(horizontal=12.dp),
@@ -185,7 +199,7 @@ import kotlinx.coroutines.delay
         Column(Modifier.align(Alignment.BottomEnd).padding(end=10.dp,bottom=20.dp).clip(Curve)
             .background(actionColor).border(1.dp,Edge,Curve),horizontalAlignment=Alignment.CenterHorizontally){
             if(!drive && room && (tall || s.targets.isEmpty() || s.page==Page.PREVIEW)) {
-                Tool(R.drawable.ic_layers,"Map layers",if(s.showOwners)Lime else Muted){Session.change{it.copy(showOwners=!it.showOwners)}}
+                Tool(R.drawable.ic_layers,"Map layers",if(s.showOwners)Lime else Muted){Session.sheet(Sheet.LAYERS)}
                 Tool(R.drawable.ic_plus,"Zoom in"){map.zoom(true)}
                 Tool(R.drawable.ic_minus,"Zoom out"){map.zoom(false)}
             }
@@ -202,10 +216,10 @@ import kotlinx.coroutines.delay
                 }
             }
         }
-        if(!drive && !compact && room && s.board!=null && s.showOwners && s.page==Page.MAP && s.targets.isEmpty()) {
+        if(!drive && room && s.showHeat && s.page==Page.MAP && s.targets.isEmpty()) {
             Row(Modifier.align(Alignment.BottomStart).padding(start=10.dp,bottom=24.dp).clip(Curve).background(actionColor)
                 .padding(horizontal=9.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                IconText(R.drawable.ic_crown,"RCR",Lime,12);IconText(R.drawable.ic_flag,"Rivals",Purple,12)
+                IconText(R.drawable.ic_flame,"Estimate",Hot,12);IconText(R.drawable.ic_flame,"Drive data",Measured,12)
             }
         }
         Txt("© OpenStreetMap contributors",10,White,false,Modifier.align(Alignment.BottomStart)

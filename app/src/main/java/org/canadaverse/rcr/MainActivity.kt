@@ -21,6 +21,7 @@ class MainActivity:ComponentActivity() {
     private val locations by lazy { getSystemService(LocationManager::class.java) }
     private var waiting:LocationListener?=null
     private var timeout:Job?=null
+    private var recording=false
     private var requestDrive=false
     private var locating by mutableStateOf(false)
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -49,6 +50,7 @@ class MainActivity:ComponentActivity() {
     private fun locate(drive:Boolean) {
         if(locating||Session.state.busy||Session.state.page==Page.DRIVE)return
         requestDrive=drive
+        recording=drive && Session.state.page==Page.DRIVES
         if(!precise()) {
             permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION));return
         }
@@ -62,11 +64,12 @@ class MainActivity:ComponentActivity() {
                 if(waiting!==this || f.accuracy>45 || SystemClock.elapsedRealtime()-f.elapsedMs !in 0..8000L)return
                 cancelFix()
                 val s=Session.state
-                if(s.busy || s.page!=Page.MAP && s.page!=Page.PREVIEW)return
+                if(s.busy || (if(recording)s.page!=Page.DRIVES else s.page!=Page.MAP && s.page!=Page.PREVIEW))return
                 if(f.at.lat !in 42.79..43.82 || f.at.lon !in -81.0..-79.55){
                     Session.message("Outside this road pack. Choose a town to preview.");return
                 }
-                if(drive && s.isGps && s.preview!=null && s.start.at.distance(f.at)<=25) {
+                if(recording)Session.change{it.copy(start=Place("My location",f.at,"gps"),fixTime=f.elapsedMs)}
+                if(recording || drive && s.isGps && s.preview!=null && s.start.at.distance(f.at)<=25) {
                     if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else startGuidance()
@@ -89,8 +92,14 @@ class MainActivity:ComponentActivity() {
         } catch(_:SecurityException){cancelFix();Session.message("Location permission required.")}
     }
     private fun startGuidance() {
-        if(!precise() || Session.state.page!=Page.PREVIEW || !Session.state.isGps || Session.state.preview==null)return
-        Session.drive(false)
+        if(!precise() || !Session.state.isGps)return
+        if(Session.state.device==Device.PHONE && !Drives.archive.value.ready){
+            Session.message("Wait for local storage to open.")
+            return
+        }
+        if(recording) Session.startRecording()
+        else if(Session.state.page==Page.PREVIEW && Session.state.preview!=null)Session.drive(false)
+        if(Session.state.page!=Page.DRIVE)return
         try { startForegroundService(Intent(this,GuidanceService::class.java)) }
         catch(_:Exception) {Session.finish(); Session.message("Could not start GPS guidance.")}
     }
@@ -104,6 +113,11 @@ class MainActivity:ComponentActivity() {
     }
     override fun onStop(){
         cancelFix()
+        if(!isChangingConfigurations && (Session.state.page!=Page.DRIVE || Session.state.simulation) &&
+            !AircraftReceiver.awaitingDriver){
+            MeshReceiver.stop()
+            AircraftReceiver.stop()
+        }
         if(Session.state.page==Page.DRIVE && Session.state.simulation)Session.change{it.copy(paused=true)}
         super.onStop()
     }
