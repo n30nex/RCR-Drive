@@ -109,10 +109,34 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           cd verified
           "$tools/zipalign" -c -P 16 4 "$APP"
-          "$tools/apksigner" verify --verbose --print-certs "$APP" | tee ../verified.txt
+          "$tools/apksigner" verify --verbose --print-certs "$APP" > ../verified.txt
+          cat ../verified.txt
+          # Android 9+ selects v3. Also simulate Android 7+ verification to exercise the v2 block.
+          "$tools/apksigner" verify --min-sdk-version 24 --verbose "$APP" > ../legacy-verify.txt
           grep -Fx "Signer #1 certificate SHA-256 digest: $CERT" ../verified.txt
           grep -Fx "Number of signers: 1" ../verified.txt
-          grep -E '^Verified using v2 scheme .*: true$' ../verified.txt
+          grep -E '^Verified using v2 scheme .*: true
+          grep -E '^Verified using v3 scheme .*: true$' ../verified.txt
+          "$tools/aapt" dump badging "$APP" > ../metadata.txt
+          grep -F "package: name='org.canadaverse.rcr.drive' versionCode='4' versionName='1.0.0'" ../metadata.txt
+          grep -F "sdkVersion:'28'" ../metadata.txt
+          if grep -q 'application-debuggable' ../metadata.txt; then exit 1; fi
+          sha256sum "$APP" > SHA256SUMS
+          printf 'Source: %s\nBuild run: %s\nVerification run: %s\nCertificate SHA-256: %s\n' \
+            "$GITHUB_SHA" "$BUILD_RUN" "$GITHUB_RUN_ID" "$CERT" > BUILD.txt
+          cat SHA256SUMS BUILD.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: verified/${{ env.APP }}
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-${{ github.sha }}
+          path: verified
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+ ../legacy-verify.txt
           grep -E '^Verified using v3 scheme .*: true$' ../verified.txt
           "$tools/aapt" dump badging "$APP" > ../metadata.txt
           grep -F "package: name='org.canadaverse.rcr.drive' versionCode='4' versionName='1.0.0'" ../metadata.txt
