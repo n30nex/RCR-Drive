@@ -46,6 +46,7 @@ dependencies {
     implementation 'androidx.work:work-runtime-ktx:2.10.5'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'
-    implementation 'org.maplibre.gl:android-sdk:13.9.0'
+    // The default 13.x renderer requires Vulkan, even on otherwise supported phones.
+    implementation 'org.maplibre.gl:android-sdk-opengl:13.9.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }
