@@ -8,7 +8,7 @@ import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 
 data class Place(val name: String, val at: Geo.P, val kind: String)
-data class Region(val folder: File, val places: List<Place>, val date: String, val roads: Roads) {
+data class Region(val folder: File, val places: List<Place>, val date: String, val roads: Roads, val density: Density) {
     fun town(at: Geo.P): String {
         val p = places.minByOrNull { it.at.distance(at) } ?: return "Ontario"
         return if (p.at.distance(at) < 16000) p.name else "Ontario"
@@ -16,6 +16,7 @@ data class Region(val folder: File, val places: List<Place>, val date: String, v
 }
 
 enum class Device(val title: String, val app: String?, val packageId: String?, val note: String) {
+    PHONE("This phone", null, null, "Record fresh Android Wi-Fi observations during a GPS drive."),
     BISCUIT("Biscuit Pro", "Biscuit Manager", "com.hancockventuresllc.biscuitmanager", "Biscuit Manager controls recording and uploads."),
     GO("Wardrive Go", "Wardrive Go", "com.rocketgod.wardrive", "Wardrive Go controls recording and uploads."),
     ADV("Cardputer ADV + C5", null, null, "Start and stop on the ADV. The master combines its paired nodes."),
@@ -53,7 +54,7 @@ class Data(private val ctx: android.app.Application) {
             val parts = it.asJsonArray
             Place(parts[0].asString,Geo.P(parts[1].asDouble,parts[2].asDouble),parts[3].asString)
         }
-        return Region(root,places,date,roads)
+        return Region(root,places,date,roads,Density.map(asset("map/districts.json"),date))
     }
 
     fun offline(): Game.Board? {
@@ -75,7 +76,7 @@ class Data(private val ctx: android.app.Application) {
             connection.useCaches = false
             connection.readTimeout = 12000
             connection.connectTimeout = 8000
-            connection.setRequestProperty("User-Agent","RCRDrive/0.2")
+            connection.setRequestProperty("User-Agent","RCRDrive/1.0")
             require(connection.responseCode == 200)
             connection.inputStream.bufferedReader().use { src ->
                 val out = StringBuilder()

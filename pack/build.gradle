@@ -23,9 +23,9 @@ tasks.register('stageMap', Copy) {
     dependsOn 'zipGraph'
     into new File(assets,'map')
     from(tasks.named('zipGraph'))
-    from(region) { include 'places.json', 'region.json', 'roads.pmtiles', 'targets.bin' }
+    from(region) { include 'places.json', 'region.json', 'roads.pmtiles', 'targets.bin', 'districts.json' }
     doFirst {
-        ['places.json','region.json','roads.pmtiles','targets.bin'].each {
+        ['places.json','region.json','roads.pmtiles','targets.bin','districts.json'].each {
             if (!new File(region,it).isFile()) throw new GradleException('Missing road pack input: ' + it)
         }
     }
@@ -39,6 +39,13 @@ def unpack = tasks.register('unpackReplayMap', Sync) {
     from(zipTree(new File(assets, 'map/graph.zip'))) { into 'graph' }
 }
 def customRegion = providers.gradleProperty('regionDir').isPresent()
+tasks.register('testDensity', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.canadaverse.rcr.CheckDensity'
+    maxHeapSize = '320m'
+    dependsOn unpack
+    args(bundled.get().asFile, assets)
+}
 ['cambridge','regional','budgets','resume'].each { scenario ->
     tasks.register('test' + scenario.capitalize(), JavaExec) {
         classpath = sourceSets.main.runtimeClasspath

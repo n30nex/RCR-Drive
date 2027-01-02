@@ -9,7 +9,7 @@ https://github.com/n30nex/RCR-Drive under app/src/main/assets/map/ and tools/.
 
 MapLibre Native, BSD-2-Clause (maplibre-native.txt)
 GraphHopper 1.0, Apache License 2.0 (graphhopper.txt)
-AndroidX, Kotlin and Gson: Apache License 2.0.
+AndroidX, Kotlin, Gson and Apache Commons CSV: Apache License 2.0.
 Lucide icons: lucide.txt. Noto Sans: noto.txt.
 Anton and Space Grotesk: anton-license.txt and space-license.txt.
 Public game territory: WDGWars, via https://wcr.canadaverse.org/

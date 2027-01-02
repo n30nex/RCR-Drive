@@ -6,14 +6,14 @@ Use JDK 21, Android SDK 36 and Build Tools 36.0.0. The project includes Gradle 9
 
 ```sh
 ./gradlew :core:test :app:lintField :app:assembleField
-./gradlew :pack:testCambridge :pack:testBudgets :pack:testRegional :pack:testResume
+./gradlew :pack:testCambridge :pack:testBudgets :pack:testRegional :pack:testResume :pack:testDensity
 ```
 
 Windows: replace `./gradlew` with `.\gradlew.bat`. On a machine with limited memory, run the build before launching the emulator. The test package is at `app/build/outputs/apk/field/app-field.apk`. Install only on your own test device. The build uses the local Android development signing key. The repository has no team signing credentials.
 
 - **core** handles grid geometry, ownership history, route comparison, visit detection and rerouting. Tests use synthetic samples.
 - **pack** produces the offline road graph and replays simulated drives. Without a custom location, tests unpack the exact app graph into `pack/build/replay-map`. Replays check mandatory visits, direction changes and detour budgets. They are not live road tests.
-- **app** contains the Android interface, MapLibre map and foreground navigation service. The field build uses the same app ID across signing keys. Use a separate emulator for development if the team build is already installed.
+- **app** contains the Android interface, MapLibre map and foreground navigation service. The field application ID ends in `.field`; debug ends in `.debug`. Neither replaces production. [Signing and provenance](RELEASE.md).
 
 ## Grid data
 
@@ -23,7 +23,7 @@ Optionally, to seed a local test build with the current public standings, use No
 
 ## Updating the road pack
 
-**Optional.** These steps replace the five tracked assets in `app/src/main/assets/map/`. Work on a separate branch with a fresh `region-work` directory. Do not reuse an older graph when changing the source extract.
+**Optional.** These steps replace the six tracked assets in `app/src/main/assets/map/`. Work on a separate branch with a fresh `region-work` directory. Do not reuse an older graph when changing the source extract.
 
 1. Obtain an [Ontario OpenStreetMap extract](https://download.geofabrik.de/north-america/canada/ontario.html). Keep the input PBF outside the repository.
 2. Install `tools/requirements.txt` in a Python virtual environment. Run the commands below from the project root, replacing the example PBF path.
@@ -33,6 +33,7 @@ Optionally, to seed a local test build with the current public standings, use No
 python -m pip install -r tools/requirements.txt
 python tools/extract.py /path/to/ontario-latest.osm.pbf grand region-work
 python tools/tiles.py region-work
+python tools/districts.py /path/to/ontario-latest.osm.pbf region-work
 ./gradlew :pack:run --args="'$PWD/region-work'"
 ./gradlew :pack:stageMap
 ```
@@ -45,7 +46,7 @@ $region = (Resolve-Path .\region-work).Path
 .\gradlew.bat :pack:stageMap
 ```
 
-Use `-PregionDir=PATH` with the staging or replay tasks for a different working location. If an update changes graph format, coverage or road data without changing the date, update the on-device cache key in `Data.kt`. The pack includes a map archive, a turn-aware road graph, candidate through-points, a place index and region metadata. Review licence notices with each map update.
+Use `-PregionDir=PATH` with the staging or replay tasks for a different working location. If an update changes graph format, coverage or road data without changing the date, update the on-device cache key in `Data.kt`. The pack includes a map archive, a turn-aware road graph, candidate through-points, a place index, coarse land-use estimates and region metadata. Review licence notices with each map update.
 
 ## Assets
 

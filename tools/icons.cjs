@@ -2,11 +2,13 @@
 const fs = require('node:fs');
 const icons = require('lucide');
 const keep = 'Radio Navigation Crown Route ListOrdered Map Flag Settings2 Clock ArrowUpLeft Volume2 MapPin RefreshCw LocateFixed CircleDot RadioTower ChevronUp Search Signal Crosshair Timer Trash2 Undo2 RotateCcw X VolumeX ArrowLeft ExternalLink ArrowRight ArrowUp Square CornerUpRight CornerUpLeft Layers List ArrowUpRight Play Pause Target Plus Minus ChevronRight SkipForward WifiOff Navigation2 CircleCheck Repeat2 Activity ChevronDown Compass Headphones Star'.split(" ");
+keep.push('Flame','Wifi','Bluetooth','FileUp','CloudUpload','KeyRound','Shield','History','Database','CircleAlert','LogOut');
 const dir='app/src/main/res/drawable';
 fs.mkdirSync(dir,{recursive:true});
 for(const name of keep){
  const shapes=icons[name][2].map(([el,a])=>{
   if(el==='path')return a.d;
+  if(el==='ellipse')return 'M'+(+a.cx-a.rx)+','+a.cy+'a'+a.rx+','+a.ry+' 0 1,0 '+a.rx*2+',0a'+a.rx+','+a.ry+' 0 1,0 '+(-2*a.rx)+',0';
   if(el==='circle')return 'M'+(+a.cx-a.r)+','+a.cy+'a'+a.r+','+a.r+' 0 1,0 '+a.r*2+',0a'+a.r+','+a.r+' 0 1,0 '+(-2*a.r)+',0';
   if(el==='line')return 'M'+a.x1+','+a.y1+'L'+a.x2+','+a.y2;
   if(el==='polygon'||el==='polyline')return 'M'+a.points+(el==='polygon'?'Z':'');

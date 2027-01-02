@@ -16,16 +16,18 @@ import androidx.compose.ui.unit.*
 import java.util.Locale
 import kotlin.math.roundToInt
 
-val Ink=Color(0xFF0D0F15)
-val Panel=Color(0xFF141720)
-val Tile=Color(0xFF202430)
-val Edge=Color(0xFF343845)
+val Ink=Color(0xFF0D1117)
+val Panel=Color(0xFF13191F)
+val Tile=Color(0xFF202831)
+val Edge=Color(0xFF303C46)
 val White=Color(0xFFF7F8FC)
-val Muted=Color(0xFFB0B6C7)
+val Muted=Color(0xFFABB9C6)
 val Lime=Color(0xFFCAFA25)
 val Purple=Color(0xFFC18AFF)
-val Cyan=Color(0xFF4DDEFF)
+val Cyan=Color(0xFF00E5FF)
 val Warning=Color(0xFFFFC361)
+val Hot=Color(0xFFFFBB4B)
+val Measured=Color(0xFFF0ABFC)
 val Danger=Color(0xFFFF8A80)
 val Display=FontFamily(Font(R.font.anton))
 val Face=FontFamily(Font(R.font.space))
@@ -100,7 +102,7 @@ fun squareColor(s:DriveState,key:Int)=when(s.board?.owners?.get(key)?.name){
 }
 @Composable fun RowScope.Stat(value:String,label:String,fg:Color=White) {
     Column(Modifier.weight(1f).padding(end=4.dp)) {
-        Txt(value,21,fg,true,lines=2)
+        Txt(value,19,fg,true,lines=2)
         Txt(label,12,Muted,lines=2)
     }
 }

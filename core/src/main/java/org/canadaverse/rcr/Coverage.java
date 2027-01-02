@@ -9,6 +9,22 @@ public final class Coverage {
     private static final double INTERVAL=8;
     private final Set<Integer> keys;
     private final Map<Integer,Map<Long,Double>> strips=new HashMap<>();
+    private static final double SCALE=longitudeScale(43.55);
+    private final Map<Integer,Double> zones=new HashMap<>();
+    private static int area(long id) {
+        int along=(int)(id>>32),across=((int)id)>>1;
+        boolean horizontal=(id&1)!=0;
+        return Density.id((horizontal?across:along)*INTERVAL/LAT,(horizontal?along:across)*INTERVAL/SCALE);
+    }
+    private void store(Map<Long,Double> samples,long id,double metres) {
+        Double old=samples.putIfAbsent(id,metres);
+        if(old!=null && old>=metres) return;
+        if(old!=null) samples.put(id,metres);
+        zones.merge(area(id),metres-(old==null?0:old),Double::sum);
+    }
+    public double inZone(int key,int id) {
+        return Density.square(id)==key ? zones.getOrDefault(id,0.) : 0;
+    }
     public Coverage(Collection<Integer> keys) { this.keys=new HashSet<>(keys); }
     public void add(List<P> line) {
         for(int i=1;i<line.size();i++) {
@@ -30,7 +46,7 @@ public final class Coverage {
                 if(!keys.contains(key)) continue;
                 long across=Math.round((horizontal?p.lat()*LAT:p.lon()*scale)/INTERVAL);
                 long id=(j<<32) ^ ((across & 0x7fffffffL)<<1) ^ (horizontal?1:0);
-                strips.computeIfAbsent(key,k->new HashMap<>()).merge(id,INTERVAL*length/units,Math::max);
+                store(strips.computeIfAbsent(key,k->new HashMap<>()),id,INTERVAL*length/units);
             }
         }
     }
@@ -53,7 +69,7 @@ public final class Coverage {
         for(var entry:other.strips.entrySet()) {
             if(!keys.contains(entry.getKey())) continue;
             var to=strips.computeIfAbsent(entry.getKey(),k->new HashMap<>());
-            for(var sample:entry.getValue().entrySet()) to.merge(sample.getKey(),sample.getValue(),Math::max);
+            for(var sample:entry.getValue().entrySet()) store(to,sample.getKey(),sample.getValue());
         }
     }
     public double extra(Coverage other,int key) {
@@ -63,5 +79,19 @@ public final class Coverage {
         double sum=0;
         for(var e:more.entrySet()) if(current==null||!current.containsKey(e.getKey())) sum+=e.getValue();
         return sum;
+    }
+    public double extraHeat(Coverage other,int key,Density density) {
+        var more=other.strips.get(key);
+        if(more==null || density.zones(key).isEmpty()) return 0;
+        var current=strips.get(key);
+        var delta=new HashMap<Integer,Double>();
+        for(var e:more.entrySet()) if(current==null||!current.containsKey(e.getKey()))
+            delta.merge(area(e.getKey()),e.getValue(),Double::sum);
+        double bonus=0;
+        for(var e:delta.entrySet()) {
+            double m=inZone(key,e.getKey());
+            bonus+=density.bonus(e.getKey(),m+e.getValue())-density.bonus(e.getKey(),m);
+        }
+        return bonus;
     }
 }
